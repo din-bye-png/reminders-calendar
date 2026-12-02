@@ -16,11 +16,11 @@
     <div class="auth__card">
       <span class="brand__logo brand__logo--lg" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <h2>Вход</h2>
-      <p class="auth__lead">Личный календарь напоминаний. Войти может только владелец — код придёт на почту.</p>
+      <p class="auth__lead">Личный календарь напоминаний. Войти может только владелец — ссылка придёт на почту.</p>
       <form id="authForm" novalidate>
         <label class="field"><span>Почта</span><input id="authEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" required></label>
-        <label class="field" id="codeRow" hidden><span>Код из письма</span><input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></label>
-        <button class="btn-dark btn-wide" id="authBtn" type="submit">Получить код</button>
+        <label class="field" id="codeRow" hidden><span>Код из письма (необязательно)</span><input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••••••"></label>
+        <button class="btn-dark btn-wide" id="authBtn" type="submit">Отправить ссылку</button>
         <button class="link" id="authBack" type="button" hidden>Другая почта</button>
         <p class="auth__msg" id="authMsg" role="status" aria-live="polite"></p>
       </form>

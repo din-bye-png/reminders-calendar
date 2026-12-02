@@ -111,8 +111,8 @@
     resetAuthForm(); setMsg(msg, !!msg);
   }
   const FIXED = (window.APP_CONFIG && window.APP_CONFIG.loginEmail || '').toLowerCase();
-  if (FIXED) el.authBack.textContent = 'Отправить код заново';
-  function resetAuthForm() { pendingEmail = ''; el.codeRow.hidden = true; el.authBack.hidden = true; el.authEmail.readOnly = !!FIXED; if (FIXED) el.authEmail.value = FIXED; el.authCode.value = ''; el.authBtn.textContent = 'Получить код'; el.authBtn.disabled = false; }
+  if (FIXED) el.authBack.textContent = 'Отправить ссылку заново';
+  function resetAuthForm() { pendingEmail = ''; el.codeRow.hidden = true; el.authBack.hidden = true; el.authEmail.readOnly = !!FIXED; if (FIXED) el.authEmail.value = FIXED; el.authCode.value = ''; el.authBtn.textContent = 'Отправить ссылку'; el.authBtn.disabled = false; }
   el.authForm.addEventListener('submit', async e => {
     e.preventDefault(); el.authBtn.disabled = true;
     try {
@@ -120,18 +120,28 @@
         const email = el.authEmail.value.trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(email)) { setMsg('Проверь адрес почты', true); return; }
         setMsg('Отправляю…'); await Store.signIn(email);
-        pendingEmail = email; el.authEmail.readOnly = true; el.codeRow.hidden = false; el.authBack.hidden = false; el.authBtn.textContent = 'Войти';
-        setMsg('Письмо отправлено. Введи код из него или открой ссылку в письме.'); el.authCode.focus();
+        pendingEmail = email; el.authEmail.readOnly = true; el.codeRow.hidden = false; el.authBack.hidden = false; el.authBtn.textContent = 'Войти по коду';
+        setMsg('Мы отправили ссылку на почту — открой её на этом телефоне');
       } else {
         const code = el.authCode.value.replace(/\s/g, '');
-        if (code.length < 6) { setMsg('Введи код из письма', true); return; }
+        if (!code) { setMsg('Мы отправили ссылку на почту — открой её на этом телефоне'); return; }
+        if (!/^\d{6,8}$/.test(code)) { setMsg('Если в письме есть код, это 6–8 цифр', true); return; }
         setMsg('Проверяю…'); await Store.verify(pendingEmail, code); await start();
       }
     } catch (err) {
       setMsg(err && err.status === 429 ? 'Слишком часто. Подожди минуту и повтори' : pendingEmail ? 'Код не подошёл или устарел' : 'Не получилось отправить письмо. Попробуй ещё раз', true);
     } finally { el.authBtn.disabled = false; }
   });
-  el.authBack.addEventListener('click', () => { resetAuthForm(); setMsg(''); el.authEmail.focus(); });
+  el.authBack.addEventListener('click', async () => {
+    if (FIXED && pendingEmail) {
+      el.authBtn.disabled = true;
+      try { setMsg('Отправляю…'); await Store.signIn(pendingEmail); el.authCode.value = ''; setMsg('Мы отправили ссылку на почту — открой её на этом телефоне'); }
+      catch (err) { setMsg(err && err.status === 429 ? 'Слишком часто. Подожди минуту и повтори' : 'Не получилось отправить письмо. Попробуй ещё раз', true); }
+      finally { el.authBtn.disabled = false; }
+      return;
+    }
+    resetAuthForm(); setMsg(''); el.authEmail.focus();
+  });
   el.logout.addEventListener('click', async () => { await Store.signOut(); showAuth('Ты вышел'); });
 
   async function refreshData(silent) {
@@ -152,6 +162,6 @@
     await start();
   }
   boot();
-  window.addEventListener('hashchange', () => { if (/access_token=|error=/.test(location.hash)) boot(); });
+  window.addEventListener('hashchange', () => { if (/access_token=|error=|token_hash=|code=/.test(location.hash)) boot(); });
   window.__proto = { state, render, showAuth };
 })();

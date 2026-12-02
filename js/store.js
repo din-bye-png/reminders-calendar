@@ -63,15 +63,65 @@
       catch (e) { if (e.status !== 401) throw e; await refresh(); return raw(path, opts, session.access_token); }
     }
 
-    /* magic-link return: #access_token=...&refresh_token=... (or #error_description=...) */
-    function consumeHash() {
-      if (!location.hash || location.hash.length < 2) return null;
-      const p = new URLSearchParams(location.hash.slice(1));
-      if (p.get('access_token') && p.get('refresh_token')) {
-        save(fromAuth({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: Number(p.get('expires_at')) || undefined, expires_in: Number(p.get('expires_in')) || 3600 }));
-        history.replaceState(null, '', location.pathname + location.search); return null;
+    /* Auth return paths (magic link, confirm-signup, OTP):
+         #access_token=...&refresh_token=...     implicit
+         ?code=...                               PKCE
+         ?token_hash=...&type=signup|email|...   token_hash (also accepted in the hash) */
+    const cleanUrl = () => history.replaceState(null, '', location.pathname);
+    function paramsFromUrl() {
+      const q = new URLSearchParams(location.search);
+      const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+      const get = k => q.get(k) || h.get(k);
+      return { q, h, get };
+    }
+    function consumeHashTokens() {
+      const { h } = paramsFromUrl();
+      if (h.get('access_token') && h.get('refresh_token')) {
+        save(fromAuth({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_at: Number(h.get('expires_at')) || undefined, expires_in: Number(h.get('expires_in')) || 3600 }));
+        cleanUrl(); return { done: true };
       }
-      if (p.get('error')) { const m = p.get('error_description') || p.get('error'); history.replaceState(null, '', location.pathname + location.search); return m.replace(/\+/g, ' '); }
+      if (h.get('error')) { const m = (h.get('error_description') || h.get('error') || '').replace(/\+/g, ' '); cleanUrl(); return { done: true, error: m }; }
+      return { done: false };
+    }
+    function b64url(bytes) {
+      let s = btoa(String.fromCharCode.apply(null, bytes));
+      return s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    async function makePkce() {
+      const raw = new Uint8Array(32); crypto.getRandomValues(raw);
+      const verifier = b64url(Array.from(raw));
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      sessionStorage.setItem('rc.pkce.v1', verifier);
+      return b64url(Array.from(new Uint8Array(digest)));
+    }
+    async function consumeRedirect() {
+      const hashed = consumeHashTokens();
+      if (hashed.done) return hashed.error || null;
+      const { get } = paramsFromUrl();
+      const token_hash = get('token_hash');
+      const type = get('type') || 'email';
+      const code = get('code');
+      if (token_hash) {
+        cleanUrl();
+        const types = [type, 'signup', 'email', 'magiclink'].filter((t, i, a) => t && a.indexOf(t) === i);
+        let last = null;
+        for (let i = 0; i < types.length; i++) {
+          try { save(fromAuth(await raw('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: types[i], token_hash }) }))); return null; }
+          catch (e) { last = e; }
+        }
+        return (last && last.message) || 'Не удалось войти по ссылке';
+      }
+      if (code) {
+        cleanUrl();
+        const verifier = sessionStorage.getItem('rc.pkce.v1');
+        const body = { auth_code: code };
+        if (verifier) body.code_verifier = verifier;
+        try {
+          save(fromAuth(await raw('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify(body) })));
+          sessionStorage.removeItem('rc.pkce.v1');
+          return null;
+        } catch (e) { return e.message || 'Не удалось войти по ссылке'; }
+      }
       return null;
     }
 
@@ -90,7 +140,7 @@
     return {
       mode: 'supabase',
       async init() {
-        const err = consumeHash();
+        const err = await consumeRedirect();
         if (!session) return { authed: false, error: err || undefined };
         try { if (session.expires_at - now() < 60) await refresh(); return { authed: true }; }
         catch (e) { return e.status === 401 ? { authed: false } : { authed: true }; }
@@ -104,10 +154,17 @@
       },
       async signIn(email) {
         const redirect = encodeURIComponent(location.origin + location.pathname);
-        await raw('/auth/v1/otp?redirect_to=' + redirect, { method: 'POST', body: JSON.stringify({ email, create_user: true }) });
+        const challenge = await makePkce();
+        await raw('/auth/v1/otp?redirect_to=' + redirect, { method: 'POST', body: JSON.stringify({ email, create_user: true, code_challenge: challenge, code_challenge_method: 's256' }) });
       },
       async verify(email, token) {
-        save(fromAuth(await raw('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'email', email, token }) })));
+        const types = ['email', 'signup', 'magiclink'];
+        let last = null;
+        for (let i = 0; i < types.length; i++) {
+          try { save(fromAuth(await raw('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: types[i], email, token }) }))); return; }
+          catch (e) { last = e; }
+        }
+        throw last;
       },
       async signOut() { try { await authed('/auth/v1/logout', { method: 'POST' }); } catch (e) {} save(null); }
     };
