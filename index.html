@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F3F5F4">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Напоминания</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23201F1D%27/%3E%3Crect x=%277%27 y=%277%27 width=%2718%27 height=%2718%27 rx=%275%27 fill=%27%23F8B800%27/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/Onest-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <section class="auth" id="auth" hidden>
+    <div class="auth__card">
+      <span class="brand__logo brand__logo--lg" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <h2>Вход</h2>
+      <p class="auth__lead">Личный календарь напоминаний. Войти может только владелец — код придёт на почту.</p>
+      <form id="authForm" novalidate>
+        <label class="field"><span>Почта</span><input id="authEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" required></label>
+        <label class="field" id="codeRow" hidden><span>Код из письма</span><input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></label>
+        <button class="btn-dark btn-wide" id="authBtn" type="submit">Получить код</button>
+        <button class="link" id="authBack" type="button" hidden>Другая почта</button>
+        <p class="auth__msg" id="authMsg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <div class="app" id="app" hidden>
+    <header class="top">
+      <div class="titles">
+        <h1 id="title"></h1>
+        <p id="subTitle"></p>
+      </div>
+      <div class="nav">
+        <button class="nav__btn" id="prevBtn" type="button" aria-label="Назад">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="nav__btn" id="nextBtn" type="button" aria-label="Вперёд">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+    <main class="weeks" id="weeks"></main>
+    <button class="logout" id="logoutBtn" type="button" hidden>Выйти</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
