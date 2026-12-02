@@ -1,8 +1,7 @@
-/* Напоминания — minimal week view. Access is a secret link (#k=). */
+/* Weekly list calendar: weeks, days, task toggle, add-task button. */
 (function () {
   'use strict';
 
-  let DATA = { updatedAt: new Date().toISOString(), days: [], inbox: [] };
   const Store = window.Store;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -13,7 +12,7 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /* Inline links in titles: [word](https://...), no raw HTML. */
+  /* Titles may contain [word](https://...) links; everything else is escaped. */
   const LINK_RE = /\[([^\]]+)\]\(([^)]+)\)/g;
   function plainTitle(raw) {
     return String(raw == null ? '' : raw).replace(LINK_RE, '$1');
@@ -59,13 +58,14 @@
   const state = { anchor: new Date(TODAY) };
 
   const el = {
-    weeks: $('#weeks'), title: $('#title'), subTitle: $('#subTitle'),
+    weeks: $('#weeks'), title: $('#title'),
     prev: $('#prevBtn'), next: $('#nextBtn'),
-    toast: $('#toast'), body: document.body, app: $('#app'), gate: $('#gate')
+    toast: $('#toast'), body: document.body, app: $('#app'), gate: $('#gate'),
+    fab: $('#fab'), sheet: $('#sheet'), form: $('#addForm'), day: $('#addDay'), date: $('#addDate'), time: $('#addTime'), text: $('#addText'), done: $('#addDone')
   };
 
   function applyData(data) {
-    DATA = data; days.clear();
+    days.clear();
     data.days.forEach(d => days.set(d.date, d.tasks));
   }
 
@@ -81,6 +81,7 @@
     const key = iso(d), list = tasksOf(key), wd = wdIndex(d);
     const cls = ['tile'];
     if (key === TODAY_ISO) cls.push('tile--today');
+    if (!list.length) cls.push('tile--empty');
     const tasks = list.length ? `<ul class="tile__tasks">${list.map(taskHTML).join('')}</ul>` : '';
     const label = `${d.getDate()} ${MONTHS[d.getMonth()]}, ${WD_FULL[wd]}${key === TODAY_ISO ? ', сегодня' : ''}${list.length ? ', ' + list.map(t => plainTitle(t.title)).join(', ') : ''}`;
     return `<li><article class="${cls.join(' ')}" data-date="${key}" aria-label="${esc(label)}">
@@ -104,7 +105,6 @@
     }
     el.weeks.innerHTML = html;
     el.title.textContent = MONTHS[thu.getMonth()];
-    if (el.subTitle) el.subTitle.hidden = true;
     if (animDir !== undefined && !reduceMotion.matches) {
       el.weeks.animate([{ opacity: 0, transform: `translateX(${animDir * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.85,.25,1)' });
     }
@@ -144,6 +144,97 @@
     toggleTask(btn);
   });
 
+
+  /* ---------- add task ---------- */
+  const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const dayName = key => { const d = parse(key); return `${d.getDate()} ${GEN[d.getMonth()]}, ${WD_SHORT[wdIndex(d)]}`; };
+
+  function openSheet(key, picked) {
+    el.date.value = key;
+    el.date.hidden = !!picked;
+    el.day.hidden = !picked;
+    el.day.textContent = picked ? dayName(key) : 'Новая задача';
+    el.time.value = '';
+    el.text.value = '';
+    el.sheet.hidden = false;
+    setTimeout(() => el.text.focus(), 60);
+  }
+  function closeSheet() { el.sheet.hidden = true; }
+  el.sheet.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.sheet.hidden) closeSheet(); });
+
+  el.form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const date = el.date.value, title = el.text.value.trim(), time = el.time.value || null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { el.date.focus(); return; }
+    if (!title) { el.text.focus(); return; }
+    el.done.disabled = true;
+    try {
+      const r = await Store.add(date, title, time);
+      if (!days.has(r.date)) days.set(r.date, []);
+      days.get(r.date).push(r.task);
+      render();
+      closeSheet();
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) { closeSheet(); showGate(); }
+      else toast('Не удалось сохранить. Проверь сеть');
+    } finally { el.done.disabled = false; }
+  });
+
+  /* Press and hold the button, drag onto a day, release: the day is picked.
+     A plain tap opens the form with a date field. Release outside a day cancels. */
+  const drag = { id: null, x0: 0, y0: 0, x: 0, y: 0, moving: false, over: null, raf: 0 };
+  const rowAt = (x, y) => {
+    const hit = document.elementsFromPoint(x, y).find(n => n !== el.fab && n.closest && n.closest('.tile[data-date]'));
+    return hit ? hit.closest('.tile[data-date]') : null;
+  };
+  const setOver = row => {
+    if (drag.over === row) return;
+    if (drag.over) drag.over.classList.remove('tile--drop');
+    drag.over = row;
+    if (row) row.classList.add('tile--drop');
+  };
+  function dragTick() {
+    if (!drag.moving) return;
+    const edge = 90, h = window.innerHeight;
+    if (drag.y < edge) window.scrollBy(0, -Math.ceil(14 * (edge - drag.y) / edge));
+    else if (drag.y > h - edge) window.scrollBy(0, Math.ceil(14 * (drag.y - (h - edge)) / edge));
+    setOver(rowAt(drag.x, drag.y));
+    drag.raf = requestAnimationFrame(dragTick);
+  }
+  function dragEnd(commit) {
+    cancelAnimationFrame(drag.raf);
+    const row = drag.over, moved = drag.moving;
+    setOver(null);
+    el.fab.classList.remove('is-drag');
+    el.fab.style.transform = '';
+    drag.id = null; drag.moving = false;
+    if (!commit) return;
+    if (!moved) openSheet(TODAY_ISO, false);
+    else if (row) openSheet(row.dataset.date, true);
+  }
+  el.fab.addEventListener('pointerdown', e => {
+    if (drag.id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag.id = e.pointerId; drag.x0 = drag.x = e.clientX; drag.y0 = drag.y = e.clientY; drag.moving = false;
+    el.fab.setPointerCapture(e.pointerId);
+  });
+  el.fab.addEventListener('pointermove', e => {
+    if (e.pointerId !== drag.id) return;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (!drag.moving && Math.hypot(drag.x - drag.x0, drag.y - drag.y0) > 10) {
+      drag.moving = true;
+      el.fab.classList.add('is-drag');
+      drag.raf = requestAnimationFrame(dragTick);
+    }
+    if (drag.moving) {
+      el.fab.style.transform = `translate(${drag.x - drag.x0}px, ${drag.y - drag.y0}px) scale(1.12)`;
+      setOver(rowAt(drag.x, drag.y));
+    }
+  });
+  el.fab.addEventListener('pointerup', e => { if (e.pointerId === drag.id) dragEnd(true); });
+  el.fab.addEventListener('pointercancel', e => { if (e.pointerId === drag.id) dragEnd(false); });
+  el.fab.addEventListener('contextmenu', e => e.preventDefault());
+
   /* ---------- toast ---------- */
   let toastT;
   function toast(msg) { el.toast.textContent = msg; el.toast.classList.add('is-on'); clearTimeout(toastT); toastT = setTimeout(() => el.toast.classList.remove('is-on'), 2600); }
@@ -151,6 +242,7 @@
   /* ---------- boot ---------- */
   function showGate() {
     el.app.hidden = true;
+    el.fab.hidden = true;
     el.gate.hidden = false;
     document.title = '';
   }
@@ -164,6 +256,7 @@
   async function start() {
     el.gate.hidden = true;
     el.app.hidden = false;
+    el.fab.hidden = false;
     document.title = 'Напоминания';
     el.weeks.innerHTML = '<p class="loading">Загружаю…</p>';
     await refreshData(false);
@@ -177,5 +270,4 @@
   }
   boot();
   window.addEventListener('hashchange', () => { if (/(?:^#|&)k=/.test(location.hash || '')) boot(); });
-  window.__proto = { state, render, showGate };
 })();
