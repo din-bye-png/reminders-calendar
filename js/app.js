@@ -1,4 +1,4 @@
-/* Напоминания — minimal week view. Auth + Store flow unchanged. */
+/* Напоминания — minimal week view. Access is a secret link (#k=). */
 (function () {
   'use strict';
 
@@ -31,9 +31,7 @@
   const el = {
     weeks: $('#weeks'), title: $('#title'), subTitle: $('#subTitle'),
     prev: $('#prevBtn'), next: $('#nextBtn'),
-    toast: $('#toast'), body: document.body, app: $('#app'), auth: $('#auth'), logout: $('#logoutBtn'),
-    authForm: $('#authForm'), authEmail: $('#authEmail'), authCode: $('#authCode'), codeRow: $('#codeRow'),
-    authBtn: $('#authBtn'), authBack: $('#authBack'), authMsg: $('#authMsg')
+    toast: $('#toast'), body: document.body, app: $('#app'), gate: $('#gate')
   };
 
   function applyData(data) {
@@ -95,7 +93,7 @@
       t.done = !t.done;
       btn.classList.toggle('is-done', t.done);
       btn.setAttribute('aria-pressed', String(t.done));
-      if (err && err.status === 401) showAuth(); else toast('Не удалось сохранить. Проверь сеть');
+      if (err && (err.status === 401 || err.status === 403)) showGate(); else toast('Не удалось сохранить. Проверь сеть');
     });
   });
 
@@ -103,54 +101,23 @@
   let toastT;
   function toast(msg) { el.toast.textContent = msg; el.toast.classList.add('is-on'); clearTimeout(toastT); toastT = setTimeout(() => el.toast.classList.remove('is-on'), 2600); }
 
-  /* ---------- auth + boot ---------- */
-  let pendingEmail = '';
-  const setMsg = (t, bad) => { el.authMsg.textContent = t || ''; el.authMsg.classList.toggle('is-bad', !!bad); };
-  function showAuth(msg) {
-    el.app.hidden = true; el.auth.hidden = false;
-    resetAuthForm(); setMsg(msg, !!msg);
+  /* ---------- boot ---------- */
+  function showGate() {
+    el.app.hidden = true;
+    el.gate.hidden = false;
+    document.title = '';
   }
-  const FIXED = (window.APP_CONFIG && window.APP_CONFIG.loginEmail || '').toLowerCase();
-  if (FIXED) el.authBack.textContent = 'Отправить ссылку заново';
-  function resetAuthForm() { pendingEmail = ''; el.codeRow.hidden = true; el.authBack.hidden = true; el.authEmail.readOnly = !!FIXED; if (FIXED) el.authEmail.value = FIXED; el.authCode.value = ''; el.authBtn.textContent = 'Отправить ссылку'; el.authBtn.disabled = false; }
-  el.authForm.addEventListener('submit', async e => {
-    e.preventDefault(); el.authBtn.disabled = true;
-    try {
-      if (!pendingEmail) {
-        const email = el.authEmail.value.trim().toLowerCase();
-        if (!/^\S+@\S+\.\S+$/.test(email)) { setMsg('Проверь адрес почты', true); return; }
-        setMsg('Отправляю…'); await Store.signIn(email);
-        pendingEmail = email; el.authEmail.readOnly = true; el.codeRow.hidden = false; el.authBack.hidden = false; el.authBtn.textContent = 'Войти по коду';
-        setMsg('Мы отправили ссылку на почту — открой её на этом телефоне');
-      } else {
-        const code = el.authCode.value.replace(/\s/g, '');
-        if (!code) { setMsg('Мы отправили ссылку на почту — открой её на этом телефоне'); return; }
-        if (!/^\d{6,8}$/.test(code)) { setMsg('Если в письме есть код, это 6–8 цифр', true); return; }
-        setMsg('Проверяю…'); await Store.verify(pendingEmail, code); await start();
-      }
-    } catch (err) {
-      setMsg(err && err.status === 429 ? 'Слишком часто. Подожди минуту и повтори' : pendingEmail ? 'Код не подошёл или устарел' : 'Не получилось отправить письмо. Попробуй ещё раз', true);
-    } finally { el.authBtn.disabled = false; }
-  });
-  el.authBack.addEventListener('click', async () => {
-    if (FIXED && pendingEmail) {
-      el.authBtn.disabled = true;
-      try { setMsg('Отправляю…'); await Store.signIn(pendingEmail); el.authCode.value = ''; setMsg('Мы отправили ссылку на почту — открой её на этом телефоне'); }
-      catch (err) { setMsg(err && err.status === 429 ? 'Слишком часто. Подожди минуту и повтори' : 'Не получилось отправить письмо. Попробуй ещё раз', true); }
-      finally { el.authBtn.disabled = false; }
-      return;
-    }
-    resetAuthForm(); setMsg(''); el.authEmail.focus();
-  });
-  el.logout.addEventListener('click', async () => { await Store.signOut(); showAuth('Ты вышел'); });
-
   async function refreshData(silent) {
     try { applyData(await Store.load()); render(); }
-    catch (err) { if (err && err.status === 401) showAuth('Сессия закончилась. Войди снова'); else if (!silent) toast('Не удалось обновить'); }
+    catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) { Store.forget(); showGate(); }
+      else if (!silent) toast('Не удалось обновить');
+    }
   }
   async function start() {
-    el.auth.hidden = true; el.app.hidden = false;
-    el.logout.hidden = Store.mode !== 'supabase';
+    el.gate.hidden = true;
+    el.app.hidden = false;
+    document.title = 'Напоминания';
     el.weeks.innerHTML = '<p class="loading">Загружаю…</p>';
     await refreshData(false);
   }
@@ -158,10 +125,10 @@
 
   async function boot() {
     const st = await Store.init();
-    if (!st.authed) return showAuth(st.error);
+    if (!st.authed) return showGate();
     await start();
   }
   boot();
-  window.addEventListener('hashchange', () => { if (/access_token=|error=|token_hash=|code=/.test(location.hash)) boot(); });
-  window.__proto = { state, render, showAuth };
+  window.addEventListener('hashchange', () => { if (/(?:^#|&)k=/.test(location.hash || '')) boot(); });
+  window.__proto = { state, render, showGate };
 })();
