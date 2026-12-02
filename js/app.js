@@ -60,15 +60,11 @@
 
   function render(animDir) {
     const mon = mondayOf(state.anchor);
-    const last = addDays(mon, 13);
+    const last = addDays(mon, 6);
     const thu = addDays(mon, 3);
-    let html = '';
-    for (let w = 0; w < 2; w++) {
-      const start = addDays(mon, w * 7);
-      let cards = '';
-      for (let i = 0; i < 7; i++) cards += tileHTML(addDays(start, i));
-      html += `<section class="wk" aria-label="${w ? 'Следующая неделя' : 'Эта неделя'}"><ul class="cards">${cards}</ul></section>`;
-    }
+    let cards = '';
+    for (let i = 0; i < 7; i++) cards += tileHTML(addDays(mon, i));
+    const html = `<section class="wk" aria-label="Эта неделя"><ul class="cards">${cards}</ul></section>`;
     el.weeks.innerHTML = html;
     el.title.textContent = MONTHS[thu.getMonth()];
     el.subTitle.textContent = `Неделя ${rangeLabel(mon, last)}`;

@@ -1,9 +1,17 @@
-/* Напоминания — radical minimal, light pin3 palette, Onest type.
-   Auth/login styles kept for the existing store.js flow. */
+/* Напоминания — radical minimal, light pin3 palette.
+   Headings (month, week range, tile date numbers) use Lebowski Bold;
+   task text and UI chrome stay on Onest. */
 @font-face {
   font-family: "Onest";
   src: url("../fonts/Onest-var.woff2") format("woff2");
   font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lebowski";
+  src: url("../fonts/Lebowski-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -17,6 +25,7 @@
   --muted: #8F8D8E;
   --muted-2: #B5B6B5;
   --font: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Lebowski", "Onest", system-ui, sans-serif;
   --ease-out: cubic-bezier(.2, .85, .25, 1);
   --ease-spring: cubic-bezier(.3, 1.5, .5, 1);
   --shadow-card: 0 1px 2px rgba(32,31,29,.04), 0 6px 16px -10px rgba(32,31,29,.12);
@@ -50,8 +59,8 @@ ul { list-style: none; }
 /* ---------- header ---------- */
 .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .titles { min-width: 0; }
-.titles h1 { font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.04em; }
-.titles p { margin-top: 6px; font-size: 14px; line-height: 1.3; font-weight: 500; color: var(--muted); letter-spacing: -.01em; }
+.titles h1 { font-family: var(--font-display); font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.03em; }
+.titles p { margin-top: 6px; font-family: var(--font-display); font-size: 14px; line-height: 1.3; font-weight: 700; color: var(--muted); letter-spacing: -.01em; }
 .nav { display: flex; gap: 2px; margin-top: 4px; flex: none; }
 .nav__btn {
   width: 32px; height: 32px; display: grid; place-items: center; color: var(--muted);
@@ -79,7 +88,7 @@ ul { list-style: none; }
 }
 .tile--today { border-color: var(--ink); }
 .tile__head { display: flex; align-items: baseline; gap: 6px; }
-.tile__num { font-size: 36px; line-height: .95; font-weight: 700; letter-spacing: -.05em; color: var(--ink); }
+.tile__num { font-family: var(--font-display); font-size: 36px; line-height: .95; font-weight: 700; letter-spacing: -.04em; color: var(--ink); }
 .tile__wd { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: -.01em; }
 .tile__tasks { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .task {

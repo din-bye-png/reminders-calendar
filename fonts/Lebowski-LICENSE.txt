@@ -1,0 +1,15 @@
+Lebowski by Pragmatica (Bold)
+A free display typeface designed by BureauBukv in collaboration with Pragmatica.
+Designers: Tamara Arkatova, Tanya Cherkiz, Olga Pankova
+https://www.pragmatica.design/lebowski
+https://bureaubukv.com
+
+Copyright © 2026 Pragmatica. All rights reserved.
+Lebowski is a trademark of Pragmatica.
+
+License (from the font name table):
+Lebowski is free to use for personal and commercial purposes.
+Redistribution of the original font files is permitted with attribution.
+Modification of the font files is not permitted.
+
+This directory contains the original unmodified TrueType file (Lebowski-Bold.ttf).
