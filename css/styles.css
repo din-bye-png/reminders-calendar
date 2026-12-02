@@ -57,7 +57,7 @@ ul { list-style: none; }
 }
 
 /* ---------- header ---------- */
-.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 44px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .titles { min-width: 0; }
 .titles h1 { font-family: var(--font-display); font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.03em; }
 #subTitle[hidden] { display: none !important; }
