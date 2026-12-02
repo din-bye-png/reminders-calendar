@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23201F1D%27/%3E%3Crect x=%277%27 y=%277%27 width=%2718%27 height=%2718%27 rx=%275%27 fill=%27%23F8B800%27/%3E%3C/svg%3E">
   <link rel="preload" href="assets/Onest-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/Lebowski-Bold.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=1796235402">
+  <link rel="stylesheet" href="css/styles.css?v=1796235778">
 </head>
 <body>
   <section class="gate" id="gate" hidden></section>
@@ -42,9 +42,18 @@
     <form class="sheet__panel" id="addForm" novalidate role="dialog" aria-modal="true" aria-label="Новая задача">
       <div class="sheet__grab"></div>
       <p class="sheet__day" id="addDay"></p>
-      <div class="sheet__row">
-        <input id="addDate" type="date" aria-label="Дата" required>
-        <input id="addTime" type="time" aria-label="Время (необязательно)">
+      <input id="addDate" type="date" aria-label="Дата" required>
+      <div class="timepick" id="timePick">
+        <div class="timepick__bar">
+          <span class="timepick__label">Время</span>
+          <button type="button" class="timepick__chip" id="noTime" aria-pressed="false">Без времени</button>
+        </div>
+        <div class="timepick__wheels" id="timeWheels">
+          <div class="timepick__band" aria-hidden="true"></div>
+          <div class="timepick__col" id="timeHour" tabindex="0" role="listbox" aria-label="Часы"></div>
+          <span class="timepick__colon" aria-hidden="true">:</span>
+          <div class="timepick__col" id="timeMin" tabindex="0" role="listbox" aria-label="Минуты"></div>
+        </div>
       </div>
       <textarea id="addText" maxlength="1000" rows="3" placeholder="Что нужно сделать" aria-label="Задача"></textarea>
       <button class="btn-dark" id="addDone" type="submit">Готово</button>
@@ -53,8 +62,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/config.js?v=1796235402"></script>
-  <script src="js/store.js?v=1796235402"></script>
-  <script src="js/app.js?v=1796235402"></script>
+  <script src="js/config.js?v=1796235778"></script>
+  <script src="js/store.js?v=1796235778"></script>
+  <script src="js/app.js?v=1796235778"></script>
 </body>
 </html>
