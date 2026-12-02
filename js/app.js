@@ -61,8 +61,61 @@
     weeks: $('#weeks'), title: $('#title'),
     prev: $('#prevBtn'), next: $('#nextBtn'),
     toast: $('#toast'), body: document.body, app: $('#app'), gate: $('#gate'),
-    fab: $('#fab'), sheet: $('#sheet'), form: $('#addForm'), day: $('#addDay'), date: $('#addDate'), time: $('#addTime'), text: $('#addText'), done: $('#addDone')
+    fab: $('#fab'), sheet: $('#sheet'), form: $('#addForm'), day: $('#addDay'), date: $('#addDate'), text: $('#addText'), done: $('#addDone'),
+    timePick: $('#timePick'), noTime: $('#noTime'), timeHour: $('#timeHour'), timeMin: $('#timeMin')
   };
+
+
+  const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
+  const MINS = Array.from({ length: 12 }, (_, i) => pad(i * 5));
+  const ITEM_H = 44;
+  let timeOn = true;
+
+  function fillCol(col, values) {
+    col.innerHTML = '<div class="timepick__pad"></div>' +
+      values.map(v => '<div class="timepick__item">' + v + '</div>').join('') +
+      '<div class="timepick__pad"></div>';
+  }
+  fillCol(el.timeHour, HOURS);
+  fillCol(el.timeMin, MINS);
+
+  function colIndex(col, values) {
+    const i = Math.round(col.scrollTop / ITEM_H);
+    return Math.max(0, Math.min(values.length - 1, i));
+  }
+  function scrollCol(col, values, value) {
+    const i = Math.max(0, values.indexOf(value));
+    col.scrollTop = i * ITEM_H;
+  }
+  function wheelTime() {
+    return HOURS[colIndex(el.timeHour, HOURS)] + ':' + MINS[colIndex(el.timeMin, MINS)];
+  }
+  function setWheelTime(hhmm) {
+    const parts = (hhmm || '09:00').split(':');
+    let h = Number(parts[0]), m = Math.round(Number(parts[1] || 0) / 5) * 5;
+    if (m === 60) { m = 0; h += 1; }
+    if (h > 23) h = 23;
+    scrollCol(el.timeHour, HOURS, pad(h));
+    scrollCol(el.timeMin, MINS, pad(m));
+  }
+  function defaultTime(dateIso) {
+    if (dateIso !== TODAY_ISO) return '09:00';
+    const n = new Date();
+    let next = Math.ceil((n.getHours() * 60 + n.getMinutes() + 1) / 30) * 30;
+    if (next >= 24 * 60) next = 23 * 60 + 30;
+    return pad(Math.floor(next / 60)) + ':' + pad(next % 60);
+  }
+  function setTimeEnabled(on) {
+    timeOn = on;
+    el.timePick.classList.toggle('is-off', !on);
+    el.noTime.classList.toggle('is-on', !on);
+    el.noTime.setAttribute('aria-pressed', String(!on));
+  }
+  el.noTime.addEventListener('click', () => setTimeEnabled(!timeOn));
+  [el.timeHour, el.timeMin].forEach(col => {
+    col.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+    col.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+  });
 
   function applyData(data) {
     days.clear();
@@ -154,18 +207,23 @@
     el.date.hidden = !!picked;
     el.day.hidden = !picked;
     el.day.textContent = picked ? dayName(key) : 'Новая задача';
-    el.time.value = '';
     el.text.value = '';
+    setTimeEnabled(true);
     el.sheet.hidden = false;
-    setTimeout(() => el.text.focus(), 60);
+    document.documentElement.classList.add('is-sheet');
+    requestAnimationFrame(() => { requestAnimationFrame(() => setWheelTime(defaultTime(key))); });
   }
-  function closeSheet() { el.sheet.hidden = true; }
+  function closeSheet() {
+    el.sheet.hidden = true;
+    document.documentElement.classList.remove('is-sheet');
+  }
   el.sheet.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.sheet.hidden) closeSheet(); });
 
+  el.text.addEventListener('focus', () => { setTimeout(() => el.text.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80); });
   el.form.addEventListener('submit', async e => {
     e.preventDefault();
-    const date = el.date.value, title = el.text.value.trim(), time = el.time.value || null;
+    const date = el.date.value, title = el.text.value.trim(), time = timeOn ? wheelTime() : null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { el.date.focus(); return; }
     if (!title) { el.text.focus(); return; }
     el.done.disabled = true;
