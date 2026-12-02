@@ -83,9 +83,13 @@
     const i = Math.round(col.scrollTop / ITEM_H);
     return Math.max(0, Math.min(values.length - 1, i));
   }
+  let applyGen = 0, applying = false;
   function scrollCol(col, values, value) {
     const i = Math.max(0, values.indexOf(value));
-    col.scrollTop = i * ITEM_H;
+    const h = (col.querySelector('.timepick__item') || {}).offsetHeight || ITEM_H;
+    applying = true;
+    col.scrollTop = i * h;
+    requestAnimationFrame(() => { applying = false; });
   }
   function wheelTime() {
     return HOURS[colIndex(el.timeHour, HOURS)] + ':' + MINS[colIndex(el.timeMin, MINS)];
@@ -95,8 +99,16 @@
     let h = Number(parts[0]), m = Math.round(Number(parts[1] || 0) / 5) * 5;
     if (m === 60) { m = 0; h += 1; }
     if (h > 23) h = 23;
-    scrollCol(el.timeHour, HOURS, pad(h));
-    scrollCol(el.timeMin, MINS, pad(m));
+    const hh = pad(h), mm = pad(m);
+    const gen = ++applyGen;
+    const apply = () => {
+      if (gen !== applyGen || el.sheet.hidden) return;
+      scrollCol(el.timeHour, HOURS, hh);
+      scrollCol(el.timeMin, MINS, mm);
+    };
+    apply();
+    [16, 50, 100, 200, 400].forEach(ms => setTimeout(apply, ms));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply);
   }
   function defaultTime(dateIso) {
     if (dateIso !== TODAY_ISO) return '09:00';
@@ -113,6 +125,7 @@
   }
   el.noTime.addEventListener('click', () => setTimeEnabled(!timeOn));
   [el.timeHour, el.timeMin].forEach(col => {
+    col.addEventListener('scroll', () => { if (!applying) applyGen += 1; }, { passive: true });
     col.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
     col.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
   });
@@ -211,7 +224,7 @@
     setTimeEnabled(true);
     el.sheet.hidden = false;
     document.documentElement.classList.add('is-sheet');
-    requestAnimationFrame(() => { requestAnimationFrame(() => setWheelTime(defaultTime(key))); });
+    setWheelTime(defaultTime(key));
   }
   function closeSheet() {
     el.sheet.hidden = true;
